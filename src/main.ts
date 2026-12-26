@@ -1,7 +1,49 @@
 import './style.css'
+import { inject } from '@vercel/analytics'
 import { questions } from './questions'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
+
+// Count anonymous page views only, never form values or question responses.
+const analyticsPreferenceKey = 'cpp-analytics-opt-out'
+let analyticsOptOutRequested = false
+
+function analyticsOptedOut() {
+  const privacyNavigator = navigator as Navigator & { globalPrivacyControl?: boolean }
+  if (analyticsOptOutRequested || privacyNavigator.globalPrivacyControl === true ||
+      privacyNavigator.doNotTrack === '1' || privacyNavigator.doNotTrack === 'yes') {
+    return true
+  }
+  try {
+    return localStorage.getItem(analyticsPreferenceKey) === '1'
+  } catch {
+    // Without accessible storage, don't start analytics: we can't remember a refusal.
+    return true
+  }
+}
+
+if (import.meta.env.PROD && import.meta.env.VITE_VERCEL_ENV !== 'preview' && !analyticsOptedOut()) {
+  inject({
+    beforeSend(event) {
+      if (analyticsOptedOut() || event.type !== 'pageview') return null
+      return { ...event, url: `${window.location.origin}/` }
+    },
+  }, import.meta.env.VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG)
+}
+
+app.addEventListener('click', (event) => {
+  const button = event.target instanceof Element
+    ? event.target.closest<HTMLButtonElement>('[data-analytics-opt-out]') : null
+  if (!button) return
+  analyticsOptOutRequested = true
+  try {
+    localStorage.setItem(analyticsPreferenceKey, '1')
+  } catch {
+    // The choice is still honored for this session.
+  }
+  button.disabled = true
+  button.textContent = 'Visitor analytics: off'
+})
 
 let currentQuestion = 0
 
@@ -24,7 +66,7 @@ const header = `
 
 
 // Shared footer
-const footer = `
+const footer = () => `
   <footer>
     <div>
       <strong>Centre for Public Perception</strong>
@@ -38,6 +80,12 @@ const footer = `
     </div>
 
     <span>© 2026 CPP</span>
+    <p class="analytics-privacy">
+      Questionnaire answers stay in your browser. Cookieless Vercel Web Analytics
+      provides aggregate visitor counts, page views, referring websites, country, and device/browser information.
+      <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener noreferrer">Analytics privacy information</a>. Your opt-out choice is saved on this device.
+      <button type="button" data-analytics-opt-out ${analyticsOptedOut() ? 'disabled' : ''}>${analyticsOptedOut() ? 'Visitor analytics: off' : 'Opt out of visitor analytics'}</button>
+    </p>
   </footer>
 `
 
@@ -100,12 +148,13 @@ function showLandingPage() {
 
         <p class="consent">
           By continuing, you confirm that you are participating voluntarily and
-          understand that responses may be processed for research purposes.
+          understand that responses are processed locally in your browser.
+          This site counts visits with cookieless analytics; you can opt out in the footer.
         </p>
       </section>
     </main>
 
-    ${footer}
+    ${footer()}
   `
 
   document
@@ -180,7 +229,7 @@ function showQuestion() {
       </section>
     </main>
 
-    ${footer}
+    ${footer()}
   `
 
   setupQuestion()
@@ -1039,7 +1088,7 @@ function showProcessing(hasAnomaly = false) {
       </section>
     </main>
 
-    ${footer}
+    ${footer()}
   `
 
   const compile =
@@ -1177,7 +1226,7 @@ function showResults() {
       </section>
     </main>
 
-    ${footer}
+    ${footer()}
   `
 
   document
@@ -1241,7 +1290,7 @@ function showCertificate() {
       </section>
     </main>
 
-    ${footer}
+    ${footer()}
   `
 
   document

@@ -26,3 +26,7 @@ Use the repository root as the project root. No environment variables are requir
 
 The current application runs entirely in the browser and does not submit
 questionnaire responses to a server or database.
+
+## Visitor analytics
+
+Vercel Web Analytics collects aggregate page-view and visitor statistics in production. Questionnaire selections and written responses stay in the browser and are never sent as analytics events. Query strings and fragments are not included in the tracked page URL. The website provides a simple visitor analytics opt-out and honors supported Do Not Track and Global Privacy Control signals.
